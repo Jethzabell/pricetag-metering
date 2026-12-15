@@ -1,111 +1,54 @@
-# EnMaaS LDAP sync internal-stage draft
+# Disabled daily LDAP sync proposal
 
-Review-only artifacts. Nothing is deployed and no live
-app-interface files are changed. The namespace name, secret names, schedule,
-resource sizing and storage size are proposals. The image is an intentionally
-nonfunctional placeholder. The job is suspended and explicitly dry-run.
+Use the existing ldapsearch script. This directory is review-only, with no SaaS
+or deployment wiring. The CronJob remains suspended, dry-run and uses an invalid
+image placeholder. Namespace, secrets, schedule and storage are proposals.
+namespace.yaml is app-interface data, not a Kubernetes Namespace. Placement
+references are placeholders; actual infrastructure details belong in reviewed
+private deployment configuration.
 
-## Files
+## Manager-placeholder decision
 
-- namespace.yaml is app-interface data, NOT a Kubernetes Namespace manifest.
-  Proposed destination is data/services/enmaas/namespaces/enmaas-ldap-sync-stage.appsres09ue1.yml.
-- workload.yaml contains a ServiceAccount, PVC and CronJob. It is intended for
-  a reviewed EnMaaS-opps rendered directory, delivered through a new app-interface
-  SaaS entry modeled on data/services/enmaas/cicd/saas-enmaas-synthetics.yaml.
-  No SaaS wiring is provided until the source path and commit exist.
+Do not enable this directory-only job as the fix for missing manager records.
+The proposed enablement path is a separate, explicitly reviewed manager-placeholder
+operation that creates only valid active managers referenced by matched users,
+without changing existing users' email or Kerberos identity. That operation is
+not implemented in this PR and blocks enabling the schedule for roster repair.
+Keep --fields directory in this disabled proposal. Do not silently switch to all,
+which also changes email and Kerberos fields. directory,email is not supported
+by the current parser. Team approval and tests of the separate placeholder path
+are required before claiming the missing-manager problem is solved.
 
-## Grounded choices
+## Runtime tests
 
-appsres09ue1 is marked internal in app-interface and has managed peering to
-App SRE stage and production database VPCs. This supports Feng's meeting
-recommendation; it does not verify LDAP reachability or live database access.
+Run `python3 scripts/tests/test-sync-ldap-cronjob.py` from the repository root.
+It executes the exact YAML shell in the built image with synthetic secret files,
+a fake LDAP command, a read-only root filesystem and arbitrary non-root UID.
+Writable tmpfs simulates the output volume; this is not a real PVC admission test.
+The real PostgreSQL suite separately verifies SQL, guards and rollback. Dry-run
+exits before database authentication and cannot prove database connectivity.
+The migration fixture asserts the entire expected statement list so schema
+extraction drift fails visibly and requires review.
 
-The existing pricetag-metering/deploy/ldap-sync/Dockerfile supplies bash,
-ldapsearch, Python and psql. It places the script at
-/app/scripts/sync-ldap-cost-centers.sh. Its default service entrypoint loops;
-the CronJob overrides it to run once. The container must be built, reviewed,
-and tested under OpenShift's assigned UID and restricted security context.
+## Required evidence before enabling
 
-The script's dry run queries LDAP and produces sensitive LDIF/CSV/SQL files,
-but exits BEFORE database authentication or queries. Successful dry-run
-execution is not proof of database connectivity or matching user counts.
-The directory field set excludes email and Kerberos ID, and does not create
-manager placeholders. Confirm that linking existing managers satisfies the issue.
+- App-SRE confirms internal cluster/namespace ownership and placement.
+- Confirm live API support for CronJob spec.timeZone and Job
+  spec.ttlSecondsAfterFinished using oc explain and server-side dry-run against
+  the selected cluster. Neither has been verified here.
+- Confirm storage class, encryption, retention, capacity and access under the
+  namespace-assigned UID/group. Test creating mode-700 directories and mode-600
+  artifacts on the real PVC. Local tmpfs success is not evidence for PVC access.
+- Confirm LDAP DNS, egress, CA and credentials; bound connection/search timeouts
+  and prove incomplete searches abort before writes.
+- Confirm writable stage database, verified TLS and least-privilege credentials.
+- Approve image digest/pull access, minimum-match threshold, rollback procedure,
+  shared locking for manual runs, failed-job and missed-success alerts.
+- Validate app-interface schemas and disabled SaaS wiring before deployment.
+- Implement and review the separate manager-placeholder path described above.
 
-## Required before a deployable MR
+## VPN
 
-1. Confirm namespace ownership and App SRE approval for appsres09ue1 placement.
-2. Confirm writable stage target. For migration work, app-interface identifies
-   enmaas-stage in us-east-1. This must not be silently substituted for the
-   standalone enmaas-stage-db or either production database.
-3. Confirm LDAP server/base/bind settings (script currently uses its existing
-   defaults), CA, corporate DNS, egress rules, database routes and TLS.
-4. Define actual approved Vault paths, versions and mappings for the proposed
-   Secret contracts in workload.yaml. No secret values belong in Git.
-5. Use a database credential scoped to the selected sync fields and required
-   reads. Verify database connectivity separately with a read-only check before
-   enabling apply. Keep verification secrets out of logs and command arguments.
-6. Build and pin an approved image digest; verify pull access in this namespace.
-7. Confirm storage class, encryption, access permissions under assigned UID,
-   capacity, retention and cleanup for sensitive output/rollback artifacts.
-   No automatic deletion policy is invented in this draft.
-8. Add a new SaaS entry (initially disabled) managing ServiceAccount,
-   PersistentVolumeClaim and CronJob. Keep CronJob suspended until reviewed.
-9. Propose stage edit access for the new namespace in the existing EnMaaS role
-   and SaaS self-service ownership. Do not grant cluster-admin. If resources
-   instead live under app-interface/resources, add their exact paths to the
-   role's resource-owner list as required by AGENTS.md.
-10. Review namespace isolation and least-privilege egress with App SRE. No
-    guessed LDAP IP ranges or broad new network exceptions are included here.
-11. Define failed-job and missed-success alerts, operator ownership and manual
-    run access. The existing EnMaaS automated action only covers test namespaces;
-    it will not automatically cover this new namespace.
-12. Confirm daily time, timeout, resource sizing, retry policy and minimum
-    matched-user threshold. Before switching to --apply, require an agreed
-    nonzero --min-matched value and reviewed rollback/storage procedures.
-    concurrencyPolicy prevents overlapping scheduled jobs, not independently
-    created manual jobs; coordinate or add a shared lock before enabling writes.
-
-## Verification performed and pending
-
-YAML parsing, draft safety assertions and embedded shell syntax are checked
-locally. This repository includes a disposable PostgreSQL integration test using synthetic
-LDIF. See ../VALIDATION.md for scope and limitations.
-These checks do not verify live LDAP, OpenShift admission or PVC permissions.
-
-Full app-interface schema validation and cluster admission/storage tests remain
-pending. When integrating actual repository changes, follow AGENTS.md with
-make schemas first and make bundle validate after changes. Do not treat this
-standalone draft as an apply-ready or schema-validated deployment.
-
-## Reference patterns
-
-- app-interface/data/openshift/appsres09ue1/cluster.yml
-- app-interface/data/services/enmaas/namespaces/enmaas-stage-tests.appsres11ue1.yml
-- app-interface/data/services/enmaas/cicd/saas-enmaas-synthetics.yaml
-- app-interface/resources/insights/extraction-rules-e2e/testing-farm-collection.cronjob.yaml
-- app-interface/data/services/app-sre/postgres-diag-queries/cicd/deploy.yaml
-
-## Agreed proposal scope
-
-Automate the existing ldapsearch-based script; replacing it with a Go library
-is not part of this proposal. Keep database safeguards, backups and rollback.
-No LDAP library migration is included.
-
-Before enabling writes, review LDAP command timeouts and prove that failed or
-incomplete searches stop the run before database writes. Configure failed-job
-and missed-run alerts. The existing Job deadline bounds the whole Job but is
-not a substitute for testing connection and search timeouts.
-
-The draft stays suspended, dry-run and uses an invalid image placeholder.
-No live database target, secret mapping or deployment has been changed.
-
-## VPN and connectivity
-
-A live run on a laptop requires the corporate VPN (or equivalent internal
-network access), LDAP credentials and trusted CA. The scheduled cluster job
-cannot use a developer laptop's VPN. The proposed internal cluster needs its
-own working DNS and network route to LDAP and the confirmed stage database.
-Internal placement and configured peering are evidence for the proposal, not
-proof that those connections work. Test both from the proposed namespace before
-enabling the schedule. Dry-run tests LDAP only, not database connectivity.
+Laptop LDAP testing needs corporate VPN/internal network access. A cluster job
+cannot use a laptop VPN; it needs its own verified LDAP and database routes.
+No live cluster, LDAP or stage/production database testing has been performed.

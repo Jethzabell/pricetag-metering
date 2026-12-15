@@ -35,3 +35,17 @@ stage database target and permissions, image digest, storage, retention and
 alerts. Validate LDAP command timeouts and incomplete-search failure behavior.
 The CronJob remains suspended and dry-run. Dry-run does not authenticate to
 PostgreSQL. No deployment or app-interface change has been made.
+
+## Review follow-up, December 15, 2026
+
+Passed `python3 scripts/tests/test-sync-ldap-cronjob.py`, both existing suites
+(including all 16 PostgreSQL assertions), and diff checks. The new test reads the
+YAML command unchanged and exercises synthetic mounted secrets, temporary
+credential copies, non-root UID, read-only filesystem, private output and cleanup
+on LDAP failure. The database command is a failure sentinel during dry-run.
+Output tmpfs substitutes for a PVC; actual cluster storage/admission is unverified.
+
+The PostgreSQL suite now compares every extracted migration statement against a
+checked-in complete fixture and fails on any difference. Review schema changes
+before updating that fixture. Manager-placeholder enablement and cluster API,
+network and storage evidence remain explicit gates in the proposal README.

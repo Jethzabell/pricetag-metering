@@ -73,8 +73,9 @@ def main():
         source = (ROOT / 'internal/storage/partner_users.go').read_text()
         migration = source.split('func (s *Store) migratePartnerUsers(', 1)[1].split('for _, statement := range statements', 1)[0]
         statements = re.findall(r'`([^`]+)`', migration)
-        if not statements:
-            raise RuntimeError('Cannot extract partner user migrations')
+        expected = json.loads((ROOT / 'scripts/tests/fixtures/partner-user-migrations.json').read_text())
+        if statements != expected:
+            raise RuntimeError('Partner-user migration set changed; review and update the complete fixture before testing')
         sql(';\n'.join(statements) + ';')
         for uid, login in [(A, 'alice'), (B, 'bob'), (D, 'untouched')]:
             tags = json.dumps({'email': login+'@example.test', 'first_name': 'Old', 'last_name': 'Name', 'cost_center': 'OLD', 'keep_me': 'preserved'})

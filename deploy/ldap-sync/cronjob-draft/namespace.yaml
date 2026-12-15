@@ -7,14 +7,14 @@ labels:
 name: enmaas-ldap-sync-stage
 description: EnMaaS LDAP directory synchronization staging jobs
 cluster:
-  $ref: /openshift/appsres09ue1/cluster.yml
+  $ref: /openshift/REPLACE_WITH_APPROVED_INTERNAL_CLUSTER/cluster.yml
 app:
   $ref: /services/enmaas/app.yml
 environment:
   $ref: /products/enmaas/environments/stage.yml
 managedRoles: true
 networkPoliciesAllow:
-- $ref: /openshift/appsres09ue1/namespaces/app-sre-observability-per-cluster.yml
+- $ref: /openshift/REPLACE_WITH_APPROVED_INTERNAL_CLUSTER/namespaces/app-sre-observability-per-cluster.yml
 sharedResources:
 - $ref: /services/app-sre/shared-resources/global-pull-secret.yml
 # No database is provisioned here. Reuse the approved writable stage database.
