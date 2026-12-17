@@ -52,3 +52,54 @@ extraction drift fails visibly and requires review.
 Laptop LDAP testing needs corporate VPN/internal network access. A cluster job
 cannot use a laptop VPN; it needs its own verified LDAP and database routes.
 No live cluster, LDAP or stage/production database testing has been performed.
+
+## Shared locking and retention
+
+The draft invokes `scripts/ldap-sync-runner.py`, packaged in the local LDAP image
+and the Konflux Containerfile example. It takes a nonblocking exclusive flock on
+`/output/.ldap-sync.lock` for the entire cleanup/sync operation. Contention returns
+75 without starting another sync. The child inherits the lock descriptor so killing
+only the wrapper does not unlock an active child. Never delete the lock file.
+
+All manual runs MUST use the same wrapper and the same mounted output volume.
+Calling the original script directly, using another volume, or writing from a
+laptop bypasses this lock. This is not a database-wide/distributed lock. Validate
+flock support and persistent file permissions on the actual PVC before enabling.
+The legacy looping service remains unchanged and is not automatically protected.
+
+The proposed seven-day retention is preview-only in the CronJob. Nothing is
+removed unless an operator explicitly adds `--delete-expired` to the wrapper.
+Only versioned completion-marked directories older than retention are eligible.
+The newest successful apply AND newest successful dry-run are always preserved;
+a dry-run cannot evict the latest rollback. Failed, interrupted, legacy/unmarked,
+malformed, nested or symlink-containing directories are retained for manual review.
+A successful run writes a private completion marker only after the script exits 0.
+Job history/TTL still does not clean files; preview-only retention does not bound
+storage. Failed-run accumulation needs monitoring and an approved manual policy.
+
+Example manual dry-run (inside the image, using already prepared mode-600
+credential files; no secrets in command arguments):
+
+```sh
+python3 /app/scripts/ldap-sync-runner.py run \
+  --output-root /output --retention-days 7 -- \
+  --password-file /tmp/ldap-password --ca-file /secrets/ldap/ca.crt \
+  --database-url-file /tmp/database-url --fields directory --dry-run
+```
+
+Preview cleanup independently, using the same lock:
+
+```sh
+python3 /app/scripts/ldap-sync-runner.py cleanup \
+  --output-root /output --retention-days 7
+```
+
+Deletion is implemented and tested only on temporary synthetic fixtures. Retention
+policy remains a team decision; no real output files were deleted. Do not rename
+arbitrary directories or fabricate completion markers to make legacy files eligible.
+Rollback/manual SQL operations also require coordination; this wrapper does not
+wrap arbitrary SQL commands or implement the missing-manager path.
+
+Run `python3 scripts/tests/test-ldap-sync-runner.py` for offline retention and
+cross-process locking regressions, and the existing exact-CronJob Docker test for
+integration. The proposal remains suspended, dry-run and uses an invalid image.

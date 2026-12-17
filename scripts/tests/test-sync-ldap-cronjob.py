@@ -66,6 +66,8 @@ printf 'dn: uid=demo,dc=test\nrhatUUID: 11111111-1111-4111-8111-111111111111\ngi
 bash /command.sh
 ! find /tmp -name 'ldap-sync.*' | grep -q .
 find /output -name '*.csv' | grep -q .
+find /output -name '.ldap-sync-completed.json' | grep -q .
+test -f /output/.ldap-sync.lock
 find /output -type f ! -perm 600 | grep -q . && exit 1
 exit 0
 '''
@@ -73,7 +75,9 @@ exit 0
         assert 'Dry run only' in output
         assert 'DATABASE_MUST_NOT_BE_CALLED' not in output
         result=subprocess.run(base+['-e','FAIL_LDAP=1',IMAGE,'-c',
-            'bash /command.sh; status=$?; test "$status" -ne 0 && ! find /tmp -name "ldap-sync.*" | grep -q .'],capture_output=True,text=True)
+            'bash /command.sh; status=$?; test "$status" -ne 0 || exit 1; '
+            '! find /tmp -name "ldap-sync.*" | grep -q . || exit 1; '
+            '! find /output -name ".ldap-sync-completed.json" | grep -q .'],capture_output=True,text=True)
         assert result.returncode == 0, result.stderr
         assert 'DATABASE_MUST_NOT_BE_CALLED' not in result.stderr
     print('PASS exact CronJob shell, synthetic secret copies, non-root/read-only runtime, private output, dry-run, failure cleanup')

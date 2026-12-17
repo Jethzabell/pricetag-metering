@@ -88,12 +88,12 @@ spec:
               cp /secrets/ldap/password "$credentials_dir/ldap-password"
               cp /secrets/database/url "$credentials_dir/database-url"
               chmod 600 "$credentials_dir/ldap-password" "$credentials_dir/database-url"
-              run_dir="$(mktemp -d /output/run.XXXXXXXX)"
-              /bin/bash /app/scripts/sync-ldap-cost-centers.sh \
+              # Retention preview only; deletion is not enabled.
+              python3 /app/scripts/ldap-sync-runner.py run \
+                --output-root /output --retention-days 7 -- \
                 --password-file "$credentials_dir/ldap-password" \
                 --ca-file /secrets/ldap/ca.crt \
                 --database-url-file "$credentials_dir/database-url" \
-                --output-dir "$run_dir" \
                 --fields directory \
                 --dry-run
             volumeMounts:

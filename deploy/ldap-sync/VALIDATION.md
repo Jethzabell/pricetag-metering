@@ -49,3 +49,20 @@ The PostgreSQL suite now compares every extracted migration statement against a
 checked-in complete fixture and fails on any difference. Review schema changes
 before updating that fixture. Manager-placeholder enablement and cluster API,
 network and storage evidence remain explicit gates in the proposal README.
+
+## Cleanup and shared locking, December 17, 2026
+
+Added a one-shot Python wrapper and six offline regression tests for preview vs
+opt-in deletion, retention/latest rollback preservation, unknown/failed output,
+symlinks and malformed markers, cross-process contention, private file modes and
+parent termination while the child retains the lock. The CronJob calls this wrapper
+with preview-only retention; suspend, dry-run and invalid image remain unchanged.
+Actual PVC flock/UID behavior remains unverified. Manual/direct-script bypass is
+explicitly documented; the legacy looping service is unchanged.
+
+Pre-push validation for this update: six runner regressions passed, the updated
+exact-CronJob test passed (including success-marker creation and absence after
+failure), the shell regression suite passed, and the rebuilt image passed all
+16 disposable-PostgreSQL assertions. `git diff --check` and manifest checks for
+suspension, dry-run, invalid image and preview-only cleanup also passed.
+No live LDAP, PVC, cluster or external database was accessed by these tests.
